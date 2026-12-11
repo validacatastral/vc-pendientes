@@ -26,7 +26,7 @@
 <div class="intro"><div class="eyebrow">Seguimiento de validación · Solo lectura</div><h1>Pendientes de revisión</h1><p class="muted">Consulta el cruce de tu Excel de validación con SICUN. Este aviso te ayuda a identificar las filas que todavía requieren atención.</p></div>
 <div id="message" class="notice" role="status">Cargando publicaciones…</div>
 <section id="home" aria-label="Polígonos publicados" hidden>
-<div class="filters"><label>Distrito<select id="district"><option value="">Todos</option><option value="INDEPENDENCIA">Independencia</option><option value="COMAS">Comas</option></select></label><label>Buscar por polígono<input id="polygon-search" type="search" placeholder="Escribe un polígono" autocomplete="off"></label><label>Orden<select id="polygon-order"><option value="pol">Polígono</option><option value="pending">Más pendientes</option><option value="published">Última publicación</option></select></label></div>
+<div class="filters"><label>Distrito<select id="district"><option value="">Todos</option><option value="INDEPENDENCIA">Independencia</option><option value="COMAS">Comas</option><option value="LOS OLIVOS">Los Olivos</option></select></label><label>Buscar por polígono<input id="polygon-search" type="search" placeholder="Escribe un polígono" autocomplete="off"></label><label>Orden<select id="polygon-order"><option value="pol">Polígono</option><option value="pending">Más pendientes</option><option value="published">Última publicación</option></select></label></div>
 <p id="polygon-count" class="muted small" aria-live="polite"></p>
 <p id="district-status" class="status" role="status"></p>
 <div id="polygons" class="grid"></div>
@@ -91,13 +91,13 @@ const homeStorageKey='vc-pend-filters';
 try{
  const saved=JSON.parse(localStorage.getItem(homeStorageKey));
  if(saved&&typeof saved==='object'){
-  if(['','INDEPENDENCIA','COMAS'].includes(saved.district))$('district').value=saved.district;
+  if(['','INDEPENDENCIA','COMAS','LOS OLIVOS'].includes(saved.district))$('district').value=saved.district;
   if(typeof saved.search==='string')$('polygon-search').value=saved.search;
   if(['pol','pending','published'].includes(saved.order))$('polygon-order').value=saved.order;
  }
 }catch{}
 function district(data){
- const names={'150112':'INDEPENDENCIA','150110':'COMAS'},explicit=norm(data.distrito);
+ const names={'150112':'INDEPENDENCIA','150110':'COMAS','150117':'LOS OLIVOS','LOSOLIVOS':'LOS OLIVOS'},explicit=norm(data.distrito);
  if(['INDEPENDENCIA','COMAS'].includes(explicit))return explicit;
  if(names[explicit])return names[explicit];
  for(const row of Array.isArray(data.filas)?data.filas:[]){
