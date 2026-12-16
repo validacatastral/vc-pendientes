@@ -45,6 +45,6 @@ assert((sheet.match(/<c /g)||[]).length===30&&(sheet.match(/t="inlineStr"/g)||[]
 assert(/<cellXfs count="2">.*numFmtId="49"/.test(files['xl/styles.xml']));
 
 // 5) El botón está junto a "Copiar lista" y exporta las filas visibles
-assert(/<button id="copy-list" type="button">Copiar lista<\/button><button id="download-xlsx" type="button">Descargar Excel<\/button>/.test(html));
+assert(/<button id="copy-list" type="button">Copiar lista<\/button><button id="copy-message" type="button">Copiar mensaje<\/button><button id="download-xlsx" type="button">Descargar Excel<\/button>/.test(html));
 assert(/xlsxBytes\(state\.visible\)/.test(html)&&/xlsxName\(state\.data\.poligono,new Date\(\)\)/.test(html));
 console.log('ok Descargar Excel: columnas de la tabla, CRC y FI como texto');
