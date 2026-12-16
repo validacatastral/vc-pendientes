@@ -27,11 +27,13 @@ assert.strictEqual(T.buildMessage(rows,POL),esperado);
 assert(!/[⚠ℹ◐✔]|\(R\d/.test(T.buildMessage(rows,POL)),'sin íconos ni códigos de regla');
 
 // 3. posible falso error va en POR CONFIRMAR; lote en lugar de CRC; sin piso
-var m=T.buildMessage([f({resultado:FALSO,codigo:'',fi:'LOTE-77'}),f({validador:'VAL_B',codigo:'000000000000000000000002'})],POL);
+var m=T.buildMessage([f({resultado:FALSO,codigo:'',fi:'FI.30.06'}),f({validador:'VAL_B',codigo:'000000000000000000000002'})],POL);
 var iConf=m.indexOf('POR CONFIRMAR'),iCorr=m.indexOf('POR CORREGIR');
 assert(iCorr>=0&&iConf>iCorr);
 assert(m.indexOf('No se ve el cambio en SICUN. Si sí lo hiciste, revisa que se haya guardado; si no hacía falta, marca NO APLICA')>iConf);
-assert(m.indexOf('LOTE-77')>iConf&&!m.slice(0,iConf).includes('LOTE-77'));
+assert(m.indexOf('código ilegible en el Excel')>iConf&&!m.slice(0,iConf).includes('código ilegible'));
+assert(!m.includes('FI.30.06'),'fi no es el lote: nunca se usa');
+assert(T.buildMessage([f({codigo:'15011720'})],POL).includes('- 01-001-001 · 15011720'));
 assert(!m.includes('piso'));
 assert(m.slice(iCorr,iConf).includes('VAL_B'));
 var soloFalso=T.buildMessage([f({resultado:FALSO})],POL);assert(!soloFalso.includes('POR CORREGIR')&&soloFalso.includes('POR CONFIRMAR'));
@@ -59,4 +61,26 @@ assert(/\$\('copy-message'\)\.disabled=!messageRows\(rows\)\.length/.test(html),
 // 8. sin repetir filas idénticas
 var dup=T.buildMessage([f(),f(),f({codigo:'000000000000000000000009'})],POL);
 assert.strictEqual(dup.split('000000000000000000000001').length-1,1);assert(dup.includes('VAL_A (2)'));
+// 9. filas conformes (✔) fuera del mensaje
+['✔ NO APLICA CONFIRMADO','✔ CAMBIÓ (otra unidad del lote)','  ✔ VERIFICADO'].forEach(function(r){
+ assert.strictEqual(T.messageRows([f({resultado:r,estado:'NO APLICA'})]).length,0,r);assert.strictEqual(T.buildMessage([f({resultado:r})],POL),'',r);});
+assert.strictEqual(T.category({resultado:'✔ NO APLICA CONFIRMADO',estado:'NO APLICA'}),'noAplica','category() no cambia');
+
+// 10. texto simple (solo mensaje)
+function mot(r,o){return T.messageMotivo(f(Object.assign({resultado:r},o||{})));}
+assert.strictEqual(mot('⚠ Sin cambio en SICUN · no se corrigió, sigue mal: dice POSEEDOR · qué hacer: cambiar la condición'),'Sigue mal: dice POSEEDOR. Qué hacer: cambiar la condición');
+assert.strictEqual(mot('⚠ Sin cambio en SICUN · sigue igual: CON · Fecha Construcción — revisa que se haya guardado'),'Sigue igual: Fecha Construcción');
+assert.strictEqual(mot('⚠ Sin cambio en SICUN · sigue igual: TIT · RUC, TIT · Razón Social, TIT · Tipo de Titular — revisa que se haya guardado'),'Sigue igual: RUC, Razón Social, Tipo de Titular');
+assert.strictEqual(mot('⚠ Sin cambio en SICUN · sigue igual: UA · A, OBR · B, REC · C, ING · D, CON · E'),'Sigue igual: A, B, C, D, E');
+assert.strictEqual(mot('⚠ Sin cambio en SICUN · La observación dice que el uso es comercio'),'La observación dice que el uso es comercio');
+assert.strictEqual(mot('⚠ SIN CAMBIO EN SICUN'),'No se ve el cambio en SICUN');
+assert.strictEqual(mot('ℹ NO APLICA pero SICUN cambió',{estado:'NO APLICA'}),'Marcaste NO APLICA, pero en SICUN sí hubo un cambio. Confirma la marca');
+var uso='Sigue mal: uso genérico de suelo. Qué hacer: usar 0101 · CIIU 4711 (Comercio al por menor)';
+assert.strictEqual(mot('⚠ Sin cambio en SICUN · no se corrigió, sigue mal: uso genérico de suelo · qué hacer: usar 0101 · CIIU 4711 (Comercio al por menor)'),uso);
+assert.strictEqual(mot('◐ Cambió, revisar: uso genérico (R8B) · qué hacer: confirmar uso 0101 CIIU 4711'),'Cambió, revisar: uso genérico. Qué hacer: confirmar uso 0101 CIIU 4711');
+assert.strictEqual(mot(FALSO),'No se ve el cambio en SICUN. Si sí lo hiciste, revisa que se haya guardado; si no hacía falta, marca NO APLICA');
+
+// 11. una línea en blanco entre validadores
+var vv=T.buildMessage([f({validador:'VAL_A'}),f({validador:'VAL_B',codigo:'000000000000000000000002'})],POL);
+assert(vv.includes('- 01-001-001 · 000000000000000000000001\n\nVAL_B (1)'));assert(!/\n\n\n/.test(vv));
 console.log('copiar-mensaje: OK');

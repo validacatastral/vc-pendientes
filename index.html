@@ -581,14 +581,27 @@ function filter(){
    No incluye observación ni nota: pueden traer nombres o documentos. */
 const MSG_FALSO='No se ve el cambio en SICUN. Si sí lo hiciste, revisa que se haya guardado; si no hacía falta, marca NO APLICA';
 const MSG_CATS=['sinCambio','sigueMal','noAplica','otroCampo','otraUnidad','revisar'];
-function messageRows(rows){return rows.filter(r=>MSG_CATS.includes(category(r)));}
+function messageRows(rows){return rows.filter(r=>!str(r.resultado).trim().startsWith('✔')&&MSG_CATS.includes(category(r)));} // ✔ = conforme: nunca va en el mensaje
 function posibleFalso(row){return category(row)==='sinCambio'&&norm(row.resultado).includes('POSIBLEFALSOERROR');}
-function messageMotivo(row){
+const MSG_SIN_CODIGO='código ilegible en el Excel';
+const MSG_NOAPLICA='Marcaste NO APLICA, pero en SICUN sí hubo un cambio. Confirma la marca';
+function messageMotivo(row){ // texto simple solo para el mensaje; la tabla y el Excel no cambian
  if(posibleFalso(row))return MSG_FALSO;
  const c=category(row);let t=str(row.resultado).replace(/\([^()]*\bR\d+[A-Z]*\b[^()]*\)/g,' ').replace(/\bR\d+[A-Z]{0,2}\b/g,' ').replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9]+/,'').replace(/\s+/g,' ').trim();
  if(c==='otraUnidad')return 'Cambió otra unidad del lote';
+ if(c==='noAplica'&&/^NO APLICA pero SICUN cambió\s*$/i.test(t))return MSG_NOAPLICA;
  if(c==='sigueMal')t=t.replace(/^Cambi[óo] pero sigue mal/i,'Sigue mal');
- return t.replace(/\s*[:·]\s*$/,'')||'Revisar';
+ if(c==='sinCambio'){
+  t=t.replace(/^Sin cambio en SICUN\s*[·:\-–—]?\s*/i,'').replace(/^no se corrigi[óo],\s*/i,'');
+  if(/^sigue igual\s*:/i.test(t)){
+   t=t.replace(/\s*[—–-]\s*revisa que se haya guardado\.?\s*$/i,'').replace(/\b(?:UA|TIT|CON|OBR|REC|ING)\s*·\s*/g,'');
+   const m=/^sigue igual\s*:\s*(.*)$/i.exec(t),campos=[...new Set((m?m[1]:'').split(/\s*,\s*/).filter(Boolean))];
+   t='Sigue igual'+(campos.length?': '+campos.join(', '):'');
+  }
+  if(!t)return 'No se ve el cambio en SICUN';
+ }
+ t=t.replace(/\s*·\s*qué hacer:\s*/i,'. Qué hacer: ').replace(/\s*[:·]\s*$/,'');
+ return t?t.charAt(0).toUpperCase()+t.slice(1):'Revisar';
 }
 function messageBlock(tec,rows,pol){
  const sections=[['POR CORREGIR',r=>!posibleFalso(r)&&['sinCambio','sigueMal'].includes(category(r))],['POR CONFIRMAR',r=>posibleFalso(r)||!['sinCambio','sigueMal'].includes(category(r))]];
@@ -597,12 +610,12 @@ function messageBlock(tec,rows,pol){
   const byVal=new Map(),seen=new Set();
   for(const row of rows.filter(test)){
    const val=str(row.validador)||'SIN VALIDADOR',motivo=messageMotivo(row),piso=str(row.piso).trim();
-   const line='- '+[str(row.smz),piso?`piso ${piso}`:'',str(row.codigo)||str(row.fi)].filter(Boolean).join(' · ');
+   const line='- '+[str(row.smz),piso?`piso ${piso}`:'',str(row.codigo).trim()||MSG_SIN_CODIGO].filter(Boolean).join(' · ');
    const key=[val,motivo,line].join('\u0001');if(seen.has(key))continue;seen.add(key);
    if(!byVal.has(val))byVal.set(val,new Map());const m=byVal.get(val);if(!m.has(motivo))m.set(motivo,[]);m.get(motivo).push(line);
   }
   if(!byVal.size)continue;out.push('',title);
-  for(const val of [...byVal.keys()].sort()){const m=byVal.get(val);out.push(`${val} (${[...m.values()].reduce((n,l)=>n+l.length,0)})`);for(const [motivo,lines] of m)out.push(motivo,...lines);}
+  [...byVal.keys()].sort().forEach((val,vi)=>{if(vi)out.push('');const m=byVal.get(val);out.push(`${val} (${[...m.values()].reduce((n,l)=>n+l.length,0)})`);for(const [motivo,lines] of m)out.push(motivo,...lines);});
  }
  out.push('','Si ya lo corregiste, revisa que se haya guardado en SICUN.');
  return out.join('\n');
