@@ -40,7 +40,7 @@
 <label><input type="checkbox" id="pRawChk"> Ver resultado SICUN sin revisión manual</label>
 <p id="explanation" class="notice"></p>
 <section id="arreglos" class="card fix" aria-labelledby="arreglos-title" hidden><div class="list-head"><div><h3 id="arreglos-title">Arreglos en el Word</h3><span id="arreglos-revisado" class="muted small"></span></div><button id="copy-arreglos" type="button">Copiar CRC</button></div><p class="muted small">Se arregla a mano en el Word; desaparece al volver a pasar Revisar Word.</p><div id="arreglos-status" class="status" role="status" aria-live="polite"></div><div class="table-wrap"><table><thead><tr><th>Sección</th><th>CRC</th><th>Qué hacer</th></tr></thead><tbody id="arreglos-rows"></tbody></table></div></section>
-<div class="list-head"><strong id="count" aria-live="polite"></strong><span style="display:flex;gap:8px;flex-wrap:wrap"><button id="copy-list" type="button">Copiar lista</button><button id="download-xlsx" type="button">Descargar Excel</button></span></div>
+<div class="list-head"><strong id="count" aria-live="polite"></strong><span style="display:flex;gap:8px;flex-wrap:wrap"><button id="copy-list" type="button">Copiar lista</button><button id="copy-message" type="button">Copiar mensaje</button><button id="download-xlsx" type="button">Descargar Excel</button></span></div>
 <div id="copy-status" class="status" role="status" aria-live="polite"></div>
 <div class="table-wrap"><table><thead><tr><th>Técnico</th><th>Validador</th><th>FI</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Piso</th><th>Marcó</th><th>Resultado SICUN</th><th id="pRawHead" hidden>Resultado SICUN sin revisión manual</th><th>Campos que cambiaron</th><th>Observación</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p id="empty" class="notice empty" hidden>No hay filas para estos filtros.</p>
@@ -66,6 +66,7 @@ function category(row){
  if(r.startsWith('CAMBIOPEROSIGUEMAL')) return 'sigueMal';
  if(r.startsWith('CAMBIOREVISAR')) return 'revisar';
  if(r.startsWith('CAMBIOOTRAUNIDAD')||r==='OTRAUNIDAD') return 'otraUnidad'; // aviso: en la lista de pendientes, pero fuera de pendingTotal y confirma(); trae CRC y campos en el resultado
+ if(r.startsWith('SINCAMBIOENSICUN')) return 'sinCambio'; // empieza con "Sin cambio en SICUN": gana aunque el resto diga NO APLICA
  if(r.includes('NOAPLICA') || (norm(row.estado)==='NOAPLICA' && /CAMBIO|VERIFICADO|OTROCAMPO/.test(r) && !r.includes('SINCAMBIO'))) return 'noAplica';
  if(r.includes('SINCAMBIO')) return 'sinCambio';
  if(r.includes('OTROCAMPO')) return 'otroCampo';
@@ -573,13 +574,50 @@ function filter(){
  if(!state.data)return;const {tec}=route(),result=$('result').value,validator=$('validator').value,search=$('search').value.trim().toUpperCase();
  for(const b of $('chips').children)b.setAttribute('aria-pressed',String(b.dataset.tec===tec));
  const rows=state.data.filas.filter(r=>(!tec||str(r.tecnico)===tec)&&(!validator||str(r.validador)===validator)&&matchesCrc(r,search)&&(result==='all'||(result==='pending'?pending(r):result==='revisadoPendiente'?manualConPendiente(r):category(r)===result)));
- state.visible=rows;$('pRawHead').hidden=!$('pRawChk').checked;$('rows').replaceChildren();$('count').textContent=`${rows.length} ${rows.length===1?'fila':'filas'}${tec?' · '+tec:''}`;$('empty').hidden=rows.length>0;$('copy-list').disabled=!rows.some(r=>str(r.codigo));updateExcelButton();$('copy-status').textContent='';
+ state.visible=rows;$('pRawHead').hidden=!$('pRawChk').checked;$('rows').replaceChildren();$('count').textContent=`${rows.length} ${rows.length===1?'fila':'filas'}${tec?' · '+tec:''}`;$('empty').hidden=rows.length>0;$('copy-list').disabled=!rows.some(r=>str(r.codigo));$('copy-message').disabled=!messageRows(rows).length;updateExcelButton();$('copy-status').textContent='';
  for(const row of rows){const tr=node('tr');const values=rowValues(row),labels=COLUMNS;values.forEach((value,i)=>{const td=node('td',str(i===9?observacion(row):value)||'—',i>=2&&i<=5?'mono':'');td.dataset.label=labels[i];if(i===7){const c=category(row);td.className='badge '+({sinCambio:'brick',noAplica:'ochre',otroCampo:'ochre',otraUnidad:'ochre',sigueMal:'ochre',revisar:'ochre',revisado:'green',verificado:'green'}[c]||'muted');addCatalogButton(td,row);}if(i===3){const b=node('button','Copiar CRC');b.type='button';b.disabled=!str(row.codigo);b.onclick=()=>copy(str(row.codigo));td.append(b);addCrcNotice(td,row);}tr.append(td);if(i===7&&$('pRawChk').checked){const raw=node('td',str(row.resultadoSicun)||'— (publicación anterior)');raw.dataset.label='Resultado SICUN sin revisión manual';tr.append(raw);}});$('rows').append(tr);}
+}
+/* Copiar mensaje: texto simple para WhatsApp con las filas visibles por atender (sin verificadas ni revisadas a mano).
+   No incluye observación ni nota: pueden traer nombres o documentos. */
+const MSG_FALSO='No se ve el cambio en SICUN. Si sí lo hiciste, revisa que se haya guardado; si no hacía falta, marca NO APLICA';
+const MSG_CATS=['sinCambio','sigueMal','noAplica','otroCampo','otraUnidad','revisar'];
+function messageRows(rows){return rows.filter(r=>MSG_CATS.includes(category(r)));}
+function posibleFalso(row){return category(row)==='sinCambio'&&norm(row.resultado).includes('POSIBLEFALSOERROR');}
+function messageMotivo(row){
+ if(posibleFalso(row))return MSG_FALSO;
+ const c=category(row);let t=str(row.resultado).replace(/\([^()]*\bR\d+[A-Z]*\b[^()]*\)/g,' ').replace(/\bR\d+[A-Z]{0,2}\b/g,' ').replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9]+/,'').replace(/\s+/g,' ').trim();
+ if(c==='otraUnidad')return 'Cambió otra unidad del lote';
+ if(c==='sigueMal')t=t.replace(/^Cambi[óo] pero sigue mal/i,'Sigue mal');
+ return t.replace(/\s*[:·]\s*$/,'')||'Revisar';
+}
+function messageBlock(tec,rows,pol){
+ const sections=[['POR CORREGIR',r=>!posibleFalso(r)&&['sinCambio','sigueMal'].includes(category(r))],['POR CONFIRMAR',r=>posibleFalso(r)||!['sinCambio','sigueMal'].includes(category(r))]];
+ const out=[`${tec}, pendientes del polígono ${pol}:`];
+ for(const [title,test] of sections){
+  const byVal=new Map(),seen=new Set();
+  for(const row of rows.filter(test)){
+   const val=str(row.validador)||'SIN VALIDADOR',motivo=messageMotivo(row),piso=str(row.piso).trim();
+   const line='- '+[str(row.smz),piso?`piso ${piso}`:'',str(row.codigo)||str(row.fi)].filter(Boolean).join(' · ');
+   const key=[val,motivo,line].join('\u0001');if(seen.has(key))continue;seen.add(key);
+   if(!byVal.has(val))byVal.set(val,new Map());const m=byVal.get(val);if(!m.has(motivo))m.set(motivo,[]);m.get(motivo).push(line);
+  }
+  if(!byVal.size)continue;out.push('',title);
+  for(const val of [...byVal.keys()].sort()){const m=byVal.get(val);out.push(`${val} (${[...m.values()].reduce((n,l)=>n+l.length,0)})`);for(const [motivo,lines] of m)out.push(motivo,...lines);}
+ }
+ out.push('','Si ya lo corregiste, revisa que se haya guardado en SICUN.');
+ return out.join('\n');
+}
+function buildMessage(rows,pol){
+ const groups=new Map();for(const r of messageRows(rows)){const t=str(r.tecnico).trim()||'SIN ASIGNAR';if(!groups.has(t))groups.set(t,[]);groups.get(t).push(r);}
+ const names=[...groups.keys()].sort((a,b)=>a==='SIN ASIGNAR'?1:b==='SIN ASIGNAR'?-1:a.localeCompare(b,'es'));
+ return names.map(t=>messageBlock(t,groups.get(t),pol)).join('\n\n——————\n\n');
 }
 async function copy(text,out=$('copy-status')){try{await navigator.clipboard.writeText(text);out.textContent='Copiado al portapapeles.';}catch{out.textContent='No se pudo copiar. Selecciona el CRC y cópialo manualmente.';}}
 try{$('pRawChk').checked=localStorage.getItem('vc-pend-raw')==='1';}catch{}
 $('pRawChk').onchange=()=>{try{localStorage.setItem('vc-pend-raw',$('pRawChk').checked?'1':'0');}catch{}filter();};
 $('copy-list').onclick=()=>copy(state.visible.map(r=>str(r.codigo)).filter(Boolean).join('\n'));
+$('copy-message').onclick=()=>copy(buildMessage(state.visible,str(state.data&&state.data.poligono)));
+
 /* Descargar Excel: filas visibles con las columnas de la tabla. XLSX mínimo sin librerías (ZIP sin compresión);
    todas las celdas van como texto (inlineStr + formato @) para que CRC y FI conserven sus 24 dígitos y ceros, sin notación científica. */
 function xlsxName(pol,date){const p=n=>String(n).padStart(2,'0');return `pendientes_${str(pol).replace(/[^\w-]/g,'')}_${p(date.getFullYear()%100)}${p(date.getMonth()+1)}${p(date.getDate())}.xlsx`;}
