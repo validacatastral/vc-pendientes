@@ -3,7 +3,7 @@
 var fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert');
 var html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 function cut(from,to){var i=html.indexOf(from),j=html.indexOf(to,i);assert(i>=0&&j>i,'no se halló: '+from);return html.slice(i,j);}
-var T=vm.runInNewContext([cut('const str = value','\nfunction node('),cut('const MSG_FALSO','async function copy(')].join('\n')+'\n({category,pending,messageRows,buildMessage,messageMotivo});');
+var T=vm.runInNewContext([cut('const str = value','\nfunction node('),cut('function nombrePestana(','function rowValues('),cut('const MSG_FALSO','async function copy(')].join('\n')+'\n({category,pending,messageRows,buildMessage,messageMotivo});');
 var POL='999000001',FALSO='⚠ Sin cambio en SICUN · el dato ya cumple la regla: posible falso error, si es así marcar NO APLICA';
 var MAL='◐ Cambió pero sigue mal: dice POSEEDOR pero tiene escritura pública. Con escritura es propietario: cambiar la condición (R2P)';
 function f(o){return Object.assign({poligono:POL,tecnico:'ANA',validador:'VAL_A',fi:'',codigo:'000000000000000000000001',smz:'01-001-001',piso:'',estado:'APLICA',resultado:'⚠ SIN CAMBIO EN SICUN',campos:'',obs:'',nota:''},o);}

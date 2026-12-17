@@ -204,7 +204,7 @@ function renderDetail(data,keep){
  const technicians=[...new Set(data.filas.map(r=>str(r.tecnico)))].sort((a,b)=>a.localeCompare(b,'es'));
  $('chips').replaceChildren();
  for(const tec of ['',...technicians.filter(Boolean)]){const b=node('button',tec||'Todos','chip');b.type='button';b.dataset.tec=tec;b.append(node('span',data.filas.filter(r=>(!tec||str(r.tecnico)===tec)&&pending(r)).length));b.onclick=()=>navigate(route().pol,tec);$('chips').append(b);}
- $('validator').replaceChildren(new Option('Todos los validadores',''));for(const v of [...new Set(data.filas.map(r=>str(r.validador)))].filter(Boolean).sort())$('validator').add(new Option(v,v));
+ $('validator').replaceChildren(new Option('Todos los validadores',''));for(const v of [...new Set(data.filas.map(nombrePestana))].filter(Boolean).sort())$('validator').add(new Option(v,v));
  if(keep){ // ↻ Actualizar: conservar técnico, resultado, validador y búsqueda si siguen siendo válidos
   const {pol,tec}=route();if(tec&&!technicians.includes(tec))history.replaceState(null,'','#'+new URLSearchParams({pol}));
   $('result').value=keep.result;$('validator').value=[...$('validator').options].some(o=>o.value===keep.validator)?keep.validator:'';$('search').value=keep.search;
@@ -516,7 +516,9 @@ var CIIU_DESC = {
 };
 
 const COLUMNS=['Técnico','Validador','FI','CRC','Sec-Mz-Lt','Piso','Marcó','Resultado SICUN','Campos que cambiaron','Observación'];
-function rowValues(row){return [row.tecnico,row.validador,row.fi,row.codigo,row.smz,row.piso,row.estado,row.resultado,row.campos,row.obs];}
+// Nombre de la pestaña del Excel (hoja sin el paréntesis final con el nombre del técnico). Solo para mostrar; row.validador sigue siendo la clave interna.
+function nombrePestana(row){const limpio=str(row.hoja).replace(/\s*-?\s*\([^()]*\)\s*$/,'').trim();return limpio&&limpio.startsWith('VAL_')?limpio:str(row.validador);}
+function rowValues(row){return [row.tecnico,nombrePestana(row),row.fi,row.codigo,row.smz,row.piso,row.estado,row.resultado,row.campos,row.obs];}
 function observacion(row){if(category(row)!=='revisado')return row.obs;const resultado=str(row.resultado),i=resultado.indexOf(': ');return i<0?row.obs:resultado.slice(i+2);}
 function matchesCrc(row,search){
  return str(row.codigo).toUpperCase().includes(search)||str(row.crcNuevo).toUpperCase().includes(search);
@@ -574,7 +576,7 @@ function manualConPendiente(row){return category(row)==='revisado' && ['sinCambi
 function filter(){
  if(!state.data)return;const {tec}=route(),result=$('result').value,validator=$('validator').value,search=$('search').value.trim().toUpperCase();
  for(const b of $('chips').children)b.setAttribute('aria-pressed',String(b.dataset.tec===tec));
- const rows=state.data.filas.filter(r=>(!tec||str(r.tecnico)===tec)&&(!validator||str(r.validador)===validator)&&matchesCrc(r,search)&&(result==='all'||(result==='pending'?pending(r):result==='revisadoPendiente'?manualConPendiente(r):category(r)===result)));
+ const rows=state.data.filas.filter(r=>(!tec||str(r.tecnico)===tec)&&(!validator||nombrePestana(r)===validator)&&matchesCrc(r,search)&&(result==='all'||(result==='pending'?pending(r):result==='revisadoPendiente'?manualConPendiente(r):category(r)===result)));
  state.visible=rows;$('pRawHead').hidden=!$('pRawChk').checked;$('rows').replaceChildren();$('count').textContent=`${rows.length} ${rows.length===1?'fila':'filas'}${tec?' · '+tec:''}`;$('empty').hidden=rows.length>0;$('copy-list').disabled=!rows.some(r=>str(r.codigo));$('copy-message').disabled=!messageRows(rows).length;updateExcelButton();$('copy-status').textContent='';
  for(const row of rows){const tr=node('tr');const values=rowValues(row),labels=COLUMNS;values.forEach((value,i)=>{const td=node('td',str(i===9?observacion(row):value)||'—',i>=2&&i<=5?'mono':'');td.dataset.label=labels[i];if(i===7){const c=category(row);td.className='badge '+({sinCambio:'brick',noAplica:'ochre',otroCampo:'ochre',otraUnidad:'ochre',sigueMal:'ochre',revisar:'ochre',revisado:'green',verificado:'green'}[c]||'muted');addCatalogButton(td,row);}if(i===3){const b=node('button','Copiar CRC');b.type='button';b.disabled=!str(row.codigo);b.onclick=()=>copy(str(row.codigo));td.append(b);addCrcNotice(td,row);}tr.append(td);if(i===7&&$('pRawChk').checked){const raw=node('td',str(row.resultadoSicun)||'— (publicación anterior)');raw.dataset.label='Resultado SICUN sin revisión manual';tr.append(raw);}});$('rows').append(tr);}
 }
@@ -610,7 +612,7 @@ function messageBlock(tec,rows,pol){
  for(const [title,test] of sections){
   const byVal=new Map(),seen=new Set();
   for(const row of rows.filter(test)){
-   const val=str(row.validador)||'SIN VALIDADOR',motivo=messageMotivo(row),piso=str(row.piso).trim();
+   const val=nombrePestana(row)||'SIN VALIDADOR',motivo=messageMotivo(row),piso=str(row.piso).trim();
    const line='- '+[str(row.smz),piso?`piso ${piso}`:'',str(row.codigo).trim()||MSG_SIN_CODIGO].filter(Boolean).join(' · ');
    const key=[val,motivo,line].join('\u0001');if(seen.has(key))continue;seen.add(key);
    if(!byVal.has(val))byVal.set(val,new Map());const m=byVal.get(val);if(!m.has(motivo))m.set(motivo,[]);m.get(motivo).push(line);
