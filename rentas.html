@@ -24,7 +24,7 @@
 <body>
 <header><div class="top"><div class="brand">VALIDA CATASTRAL · PENDIENTES RENTAS</div><div class="actions"><a href="./" class="small">Pendientes SICUN</a> <span id="refresh-status" class="small muted" role="status" aria-live="polite"></span><button id="refresh" type="button">↻ Actualizar</button><button id="theme" type="button" aria-label="Cambiar tema">Tema oscuro</button></div></div></header>
 <main>
-<div class="intro"><div class="eyebrow">Revisión de códigos de Rentas · Solo lectura</div><h1>Pendientes Rentas</h1><p class="muted">Elige tu distrito y tu nombre. Verás lo que te falta revisar en tu Excel, lo que marcaste y no cuadra con la base de Rentas, y las manzanas que ya puedes cerrar.</p></div>
+<div class="intro"><div class="eyebrow">Revisión de códigos de Rentas · Solo lectura</div><h1>Pendientes Rentas</h1><p class="muted">Elige tu distrito y tu nombre. Verás lo que te falta marcar en tu Excel, los pendientes de cruce (lo que marcaste y no cuadra con la base de Rentas) y las manzanas que ya puedes cerrar.</p></div>
 <div id="message" class="notice" role="status">Cargando publicación…</div>
 <style>@media(min-width:701px){#app td,#app th{white-space:nowrap}#app td.wrap{white-space:normal;min-width:340px}}</style>
 <section id="app" hidden>
@@ -34,11 +34,11 @@
 <p id="mi-informe" class="small" hidden></p>
 <div id="metrics" class="grid" style="margin:18px 0 26px"></div>
 
-<section class="card fix" aria-labelledby="t-obs"><div class="list-head"><div><h3 id="t-obs">Observaciones por corregir</h3><span class="muted small">Lo marcado no cuadra con Rentas. Corrígelo en tu Excel de revisión; desaparece en la siguiente actualización.</span></div><button type="button" data-copy="obs">Copiar CRC</button></div>
-<div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Predio</th><th>Contribuyente</th><th>Código ficha</th><th>Código correcto</th><th>Qué revisar</th></tr></thead><tbody id="rows-obs"></tbody></table></div><p id="empty-obs" class="notice empty" hidden>Sin observaciones. ✔</p></section>
-
-<section class="card" aria-labelledby="t-pend" style="margin-top:22px"><div class="list-head"><div><h3 id="t-pend">Unidades por revisar</h3><span class="muted small">Sin PREDIO o sin CONTRIBUYENTE marcado en tu Excel.</span></div><button type="button" data-copy="pend">Copiar CRC</button></div>
+<section class="card" aria-labelledby="t-pend" style="margin-top:0"><div class="list-head"><div><h3 id="t-pend">Lo que te falta</h3><span class="muted small">Unidades sin PREDIO o sin CONTRIBUYENTE marcado en tu Excel.</span></div><button type="button" data-copy="pend">Copiar CRC</button></div>
 <div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Estado</th><th>Predio</th><th>Contribuyente</th><th>Código ficha</th></tr></thead><tbody id="rows-pend"></tbody></table></div><p id="empty-pend" class="notice empty" hidden>Todo revisado. ✔</p></section>
+
+<section class="card fix" aria-labelledby="t-obs" style="margin-top:22px"><div class="list-head"><div><h3 id="t-obs">Pendientes de cruce con Rentas</h3><span class="muted small">Ya lo marcaste, pero no cuadra con la base de Rentas. Revísalo y corrige tu Excel (o explica en OBSERVACIONES si está bien). Desaparece en la siguiente actualización.</span></div><button type="button" data-copy="obs">Copiar CRC</button></div>
+<div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Predio</th><th>Contribuyente</th><th>Código ficha</th><th>Código correcto</th><th>Qué revisar</th></tr></thead><tbody id="rows-obs"></tbody></table></div><p id="empty-obs" class="notice empty" hidden>Sin observaciones. ✔</p></section>
 
 <section class="card" aria-labelledby="t-mz" style="margin-top:22px"><div class="list-head"><div><h3 id="t-mz">Manzanas para cerrar</h3><span class="muted small">Donde eres responsable de cierre. Cuando cierres, marca ESTADO DE CIERRE en la pestaña del polígono de EQUIPO RENTAS.</span></div></div>
 <div class="filters"><label>Mostrar<select id="mz-filter"><option value="lista">Listas para cerrar</option><option value="revision">Aún en revisión</option><option value="cerrada">Cerradas</option><option value="all">Todas</option></select></label></div>
@@ -94,7 +94,7 @@ function render(){
  const t=tec?D.tecnicos[tec]:D.totales;
  const asign=tec?t.asignadas:t.unidades, pend=t.pendientes+t.parciales, obs=D.filas.filter(f=>mine(f)&&f.observaciones.length).length;
  const mz=D.manzanas.filter(m=>!tec||m.resp===tec), listas=mz.filter(m=>m.lista&&!m.cerrada).length;
- $('metrics').replaceChildren(...[['Asignadas',asign],['Revisadas',t.revisadas+' ('+(asign?Math.round(t.revisadas*100/asign):0)+'%)'],['Por revisar',pend],['Observaciones',obs],['Manzanas listas para cerrar',listas]].map(([k,v])=>{const c=node('div',undefined,'card');c.append(node('div',k,'eyebrow'),node('div',v,'number'));c.lastChild.style.fontSize='28px';return c;}));
+ $('metrics').replaceChildren(...[['Asignadas',asign],['Te faltan',pend],['Pendientes de cruce',obs],['Manzanas listas para cerrar',listas]].map(([k,v])=>{const c=node('div',undefined,'card');c.append(node('div',k,'eyebrow'),node('div',v,'number'));c.lastChild.style.fontSize='28px';return c;}));
  const obsRows=[];D.filas.filter(f=>mine(f)&&f.observaciones.length).forEach(f=>f.observaciones.forEach(o=>obsRows.push(Object.assign({o},f))));
  fill('obs',obsRows,[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Predio',f=>f.predio||'—'],['Contribuyente',f=>f.contribuyente||'—'],['Código ficha',f=>f.codigo,'mono'],['Código correcto',f=>f.correcto,'mono'],['Qué revisar',f=>f.o,'wrap']]);
  fill('pend',D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA'),[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Estado',f=>f.estado],['Predio',f=>f.predio||'—'],['Contribuyente',f=>f.contribuyente||'—'],['Código ficha',f=>f.codigo,'mono']]);
