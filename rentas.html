@@ -31,6 +31,7 @@
 <div class="filters"><label>Distrito<select id="district"></select></label><label>Buscar por CRC<input id="search" type="search" placeholder="Escribe un CRC" autocomplete="off"></label></div>
 <p class="muted small">Publicado: <span id="published" class="mono"></span></p>
 <div id="chips" class="chips" role="group" aria-label="Elegir técnico"></div>
+<p id="mi-informe" class="small" hidden></p>
 <div id="metrics" class="grid" style="margin:18px 0 26px"></div>
 
 <section class="card fix" aria-labelledby="t-obs"><div class="list-head"><div><h3 id="t-obs">Observaciones por corregir</h3><span class="muted small">Lo marcado no cuadra con Rentas. Corrígelo en tu Excel de revisión; desaparece en la siguiente actualización.</span></div><button type="button" data-copy="obs">Copiar CRC</button></div>
@@ -87,6 +88,7 @@ function render(){
   const b=node('button',l+(o?' · '+(o.pendientes+o.parciales)+(nObs?' · ⚠ '+nObs:''):''),'chip');b.type='button';
   b.setAttribute('aria-pressed',String(v===tec));b.onclick=()=>go(dist,v);chips.append(b);
  });
+ const mi=$('mi-informe'),url=tec&&D.informes&&D.informes[tec];mi.replaceChildren();mi.hidden=!url;if(url){const l=node('a','Abrir mi informe de evidencias ('+tec+') →');l.href=url;l.target='_blank';l.rel='noopener';mi.append(l);}
  const q=$('search').value.replace(/\D/g,'');
  const mine=f=>(!tec||f.tecnico===tec)&&(!q||String(f.crc).includes(q));
  const t=tec?D.tecnicos[tec]:D.totales;
