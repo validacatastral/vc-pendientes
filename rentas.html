@@ -26,7 +26,7 @@
 <main>
 <div class="intro"><div class="eyebrow">Revisión de códigos de Rentas · Solo lectura</div><h1>Pendientes Rentas</h1><p class="muted">Elige tu distrito y tu nombre. Verás lo que te falta marcar en tu Excel, los pendientes de cruce (lo que marcaste y no cuadra con la base de Rentas) y las manzanas que ya puedes cerrar.</p></div>
 <div id="message" class="notice" role="status">Cargando publicación…</div>
-<style>@media(min-width:701px){#app td,#app th{white-space:nowrap}#app td.wrap{white-space:normal;min-width:340px}#app #rows-sicun td.wrap{min-width:280px}}</style>
+<style>@media(min-width:701px){#app td,#app th{white-space:nowrap}#app td.wrap{white-space:normal;min-width:340px}#app #rows-sicun td.wrap{min-width:250px}#app #rows-sicun td.cod{white-space:normal;min-width:96px;max-width:190px}#sec-sicun .rng{border-left:2px solid #b9bfbb}}@media(min-width:1200px){#sec-sicun{width:min(1720px,calc(100vw - 48px));margin-left:calc(50% - min(1720px,calc(100vw - 48px))/2)}}#sec-sicun th{vertical-align:top}#sec-sicun th b{display:block;color:var(--green);font-size:11px;letter-spacing:.06em}#sec-sicun th small{display:block;font-weight:400;margin-top:2px}#rows-sicun small{display:block;margin-top:3px;font-size:11px;line-height:1.35;font-family:inherit}</style>
 <section id="app" hidden>
 <div class="filters"><label>Distrito<select id="district"></select></label><label>Buscar por CRC<input id="search" type="search" placeholder="Escribe un CRC" autocomplete="off"></label></div>
 <p class="muted small">Publicado: <span id="published" class="mono"></span></p>
@@ -39,7 +39,7 @@
 <div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Predio</th><th>Contribuyente</th><th>Código SICUN</th><th>Código correcto</th><th>Qué revisar</th><th>Si tu marca es correcta</th></tr></thead><tbody id="rows-obs"></tbody></table></div><p id="empty-obs" class="notice empty" hidden>Sin observaciones. ✔</p></section>
 
 <section class="card fix" id="sec-sicun" aria-labelledby="t-sicun" style="margin-top:22px" hidden><div class="list-head"><div><h3 id="t-sicun">Pendientes en SICUN</h3><span class="muted small">Lo que marcaste en tu Excel comparado con cómo quedó en SICUN. <span id="sicun-info"></span> Si algo sale mal, corrígelo en SICUN; desaparece en el siguiente cruce. Solo si ya lo comprobaste y está bien, marca <b>REVISADO SICUN</b> y escribe por qué en <b>SUSTENTO SICUN</b> de tu Excel.</span></div><button type="button" data-copy="sicun">Copiar CRC</button></div>
-<div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Resultado</th><th>Código de predio</th><th>Código de contribuyente</th><th>Qué hacer</th></tr></thead><tbody id="rows-sicun"></tbody></table></div><p id="empty-sicun" class="notice empty" hidden>Nada pendiente en SICUN. ✔</p>
+<div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Resultado</th><th>Qué hacer</th><th class="gp rng"><b>PREDIO</b>SICUN antes<small>reporte del 01/12/2026</small></th><th class="gp"><b>PREDIO</b>Debe quedar<small>según tu Excel</small></th><th class="gp"><b>PREDIO</b>SICUN ahora<small><span data-ahora></span></small></th><th class="gc rng"><b>CONTRIBUYENTE</b>SICUN antes<small>reporte del 01/12/2026</small></th><th class="gc"><b>CONTRIBUYENTE</b>Debe quedar<small>según tu Excel</small></th><th class="gc"><b>CONTRIBUYENTE</b>SICUN ahora<small><span data-ahora></span></small></th></tr></thead><tbody id="rows-sicun"></tbody></table></div><p id="empty-sicun" class="notice empty" hidden>Nada pendiente en SICUN. ✔</p>
 <details id="marca-box" style="margin-top:12px"><summary style="cursor:pointer">Marca por precisar en tu Excel <span id="marca-n" class="muted small"></span></summary><p class="muted small">En SICUN está bien: no toques SICUN. Solo la opción del desplegable no es la más exacta.</p>
 <div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Qué precisar</th></tr></thead><tbody id="rows-marca"></tbody></table></div><p id="empty-marca" class="notice empty" hidden>Ninguna.</p></details></section>
 
@@ -95,15 +95,19 @@ const SUSTENTABLE=['otro','partida','revisar'];
 const diaCorto=d=>d?d.slice(4,6)+'/'+d.slice(2,4)+'/20'+d.slice(0,2):'';
 const codigos=x=>String(x||'').split(',').map(c=>c.trim()).filter(Boolean).sort().join(', ');
 const malCodigo=a=>a[1]!==null&&codigos(a[1])!==codigos(a[2]);
-/* Una celda por código: qué marcó, cómo estaba, cómo debe quedar y cómo está (rojo = mal, verde = ya se pasó). */
-function antesDebeAhora(f,que){
- const a=f[que],v=x=>codigos(x)||'(vacío)',n=node('div'),marca=que==='predio'?f.marcaP:f.marcaC,mal=malCodigo(a)||(que==='contrib'&&f.estado==='otro'),listo=!mal&&!(a[1]===null&&f.estado==='revisar')&&codigos(a[0])!==codigos(a[2]);
- const fila=(k,x,c)=>{const d=node('div');d.append(node('span',k+' ','muted small'));const b=node('b',x,'mono');b.style.fontWeight=c?'700':'400';if(c)b.style.color=c;d.append(b);n.append(d);};
- if(marca)n.append(node('div','Marcaste '+marca,'muted small'));
- fila('SICUN antes:',v(a[0]));if(a[1]!==null)fila('Debe quedar:',v(a[1]));
- fila('SICUN ahora:',v(a[2])+(mal?' ✗':listo?' ✓':''),mal?'var(--red,#b3261e)':listo?'var(--green)':'');
- if(que==='contrib'&&a[1]===null&&f.titRentas)fila('En Rentas:',f.titRentas);
- return n;
+/* Una columna por dato, como la tabla del Comparador: antes, debe quedar (con lo que marcó) y ahora (rojo = mal, verde = ya se pasó). */
+const vac=x=>codigos(x)||'(vacío)';
+function nota(texto,abajo){const n=node('div');n.append(texto);if(abajo)n.append(node('small',abajo,'muted'));return n;}
+function celAntes(f,que){return nota(node('span',vac(f[que][0]),'mono'));}
+function celDebe(f,que){
+ const a=f[que],m=que==='predio'?f.marcaP:f.marcaC,R=que==='contrib'&&f.titRentas?'Rentas da el predio a '+f.titRentas:'';
+ const por={'CONFORME':'queda igual que antes','CÓDIGO COMPARTIDO':'queda igual que antes','SIN CÓDIGO':'debe quedar vacío','CORREGIR CÓDIGO':'lo que escribiste en CÓDIGO CORRECTO','ACTUALIZAR CÓDIGO':'lo que escribiste en CÓDIGO CORRECTO','INCOMPLETO':'a un cotitular le falta código','DISTINTO TITULAR':''}[m]||'';
+ return nota(node('span',a[1]===null?'—':vac(a[1]),'mono'),m?'marcaste '+m+(por?': '+por:'')+(R&&a[1]===null?'. '+R:''):'');
+}
+function celAhora(f,que){
+ const a=f[que],mal=malCodigo(a)||(que==='contrib'&&f.estado==='otro'),duda=!mal&&a[1]===null&&f.estado==='revisar',cambio=codigos(a[0])!==codigos(a[2]);
+ const b=node('b',vac(a[2]),'mono');if(mal)b.style.color='var(--red,#b3261e)';else if(cambio&&!duda)b.style.color='var(--green)';
+ return nota(b,mal?(cambio?'✗ no es el correcto':'✗ sigue el de antes'):duda?'? comprobar':cambio?'✓ ya se pasó':'✓ sin cambio, correcto');
 }
 /* Instrucción concreta: qué código cambiar por cuál. */
 function queHacer(f){
@@ -152,8 +156,8 @@ function render(){
  fill('pend',D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA'),[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Estado',f=>f.estado],['Predio',f=>f.predio||'—'],['Contribuyente',f=>f.contribuyente||'—'],['Código SICUN',f=>f.codigo,'mono']]);
  $('sec-sicun').hidden=!sic;
  const sicRows=sicPend.filter(mine).sort((a,b)=>a.visto-b.visto||Object.keys(SICUN).indexOf(a.estado)-Object.keys(SICUN).indexOf(b.estado)),marcaRows=(sic||[]).filter(f=>mine(f)&&f.estado==='marca');
- if(sic){const S=d.sicun[dist],dias=Object.values(S.sectores).map(x=>x[1]).sort();$('sicun-info').textContent='Sectores comparados: '+Object.keys(S.sectores).sort().map(x=>x.slice(6)).join(', ')+' (reportes hasta el '+diaCorto(dias[dias.length-1])+'; cruce del '+S.publicado+').';}
- fill('sicun',sicRows,[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Resultado',f=>SICUN[f.estado][0]],['Código de predio',f=>antesDebeAhora(f,'predio')],['Código de contribuyente',f=>antesDebeAhora(f,'contrib')],['Qué hacer',f=>{const n=node('div');n.append(node('div',queHacer(f)));const l=node('div','¿Se puede sustentar? ','muted small');l.style.marginTop='6px';l.append(sicunLink(D,f));n.append(l);return n;},'wrap']]);
+ if(sic){const S=d.sicun[dist],dias=Object.values(S.sectores).map(x=>x[1]).sort();document.querySelectorAll('[data-ahora]').forEach(e=>{const u=[...new Set(dias)];e.textContent=u.length===1?'reporte del '+diaCorto(u[0]):'último reporte';});$('sicun-info').textContent='Sectores comparados: '+Object.keys(S.sectores).sort().map(x=>x.slice(6)).join(', ')+' (reportes hasta el '+diaCorto(dias[dias.length-1])+'; cruce del '+S.publicado+').';}
+ fill('sicun',sicRows,[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Resultado',f=>{const b=node('b',SICUN[f.estado][0]);b.style.color=['falta','distinto','otro','noesta'].includes(f.estado)?'var(--red,#b3261e)':'#8a5a12';return b;}],['Qué hacer',f=>{const n=node('div');n.append(node('div',queHacer(f)));const l=node('div','¿Se puede sustentar? ','muted small');l.style.marginTop='6px';l.append(sicunLink(D,f));n.append(l);return n;},'wrap'],['Predio: SICUN antes',f=>celAntes(f,'predio'),'rng cod'],['Predio: debe quedar',f=>celDebe(f,'predio'),'cod'],['Predio: SICUN ahora',f=>celAhora(f,'predio'),'cod'],['Contribuyente: SICUN antes',f=>celAntes(f,'contrib'),'rng cod'],['Contribuyente: debe quedar',f=>celDebe(f,'contrib'),'cod'],['Contribuyente: SICUN ahora',f=>celAhora(f,'contrib'),'cod']]);
  $('marca-n').textContent='('+marcaRows.length+')';fill('marca',marcaRows,[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Qué precisar',f=>f.detalle,'wrap']]);
  const revRows=[];D.filas.filter(f=>mine(f)&&(f.revisado||[]).length).forEach(f=>f.revisado.forEach(o=>revRows.push(Object.assign({o},f))));
  (sic||[]).filter(f=>mine(f)&&f.estado==='visto').forEach(f=>{const a=(D.revision||[]).find(x=>x[0]===f.crc)||[];revRows.push(Object.assign({},f,{o:'En SICUN: '+(f.detalle||'revisado'),predio:a[2],contribuyente:a[3],codigo:f.predio[0],correcto:'',sustento:'Escrito en SUSTENTO SICUN del Excel'}));});
