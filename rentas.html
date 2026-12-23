@@ -38,7 +38,12 @@
 <section class="card fix" aria-labelledby="t-obs" style="margin-top:0"><div class="list-head"><div><h3 id="t-obs">Pendientes de cruce con Rentas</h3><span class="muted small">Ya lo marcaste, pero no cuadra con la base de Rentas. «Código SICUN» = el que tenía la unidad en SICUN cuando se armó tu Excel, antes de corregir (columnas de Rentas de tu Excel). Si te equivocaste, corrige tu marca. Si tu marca es correcta, escribe por qué en la columna <b>SUSTENTO CRUCE</b> de tu Excel: pasa a «Revisados a mano». Se actualiza con la siguiente actualización.</span></div><button type="button" data-copy="obs">Copiar CRC</button></div>
 <div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Predio</th><th>Contribuyente</th><th>Código SICUN</th><th>Código correcto</th><th>Qué revisar</th><th>Si tu marca es correcta</th></tr></thead><tbody id="rows-obs"></tbody></table></div><p id="empty-obs" class="notice empty" hidden>Sin observaciones. ✔</p></section>
 
-<section class="card" aria-labelledby="t-rev" style="margin-top:22px"><div class="list-head"><div><h3 id="t-rev">✓ Revisados a mano</h3><span class="muted small">Alertas de cruce que el técnico revisó y sustentó en la columna SUSTENTO CRUCE del Excel. Ya no cuentan como pendientes.</span></div></div>
+<section class="card fix" id="sec-sicun" aria-labelledby="t-sicun" style="margin-top:22px" hidden><div class="list-head"><div><h3 id="t-sicun">Pendientes en SICUN</h3><span class="muted small">Lo que marcaste en tu Excel comparado con cómo quedó en SICUN. <span id="sicun-info"></span> Si algo sale mal, corrígelo en SICUN; desaparece en el siguiente cruce. Solo si ya lo comprobaste y está bien, marca <b>REVISADO SICUN</b> y escribe por qué en <b>SUSTENTO SICUN</b> de tu Excel.</span></div><button type="button" data-copy="sicun">Copiar CRC</button></div>
+<div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Resultado</th><th>Código de predio</th><th>Código de contribuyente</th><th>Qué hacer</th><th>Si está bien</th></tr></thead><tbody id="rows-sicun"></tbody></table></div><p id="empty-sicun" class="notice empty" hidden>Nada pendiente en SICUN. ✔</p>
+<details id="marca-box" style="margin-top:12px"><summary style="cursor:pointer">Marca por precisar en tu Excel <span id="marca-n" class="muted small"></span></summary><p class="muted small">En SICUN está bien: no toques SICUN. Solo la opción del desplegable no es la más exacta.</p>
+<div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Qué precisar</th></tr></thead><tbody id="rows-marca"></tbody></table></div><p id="empty-marca" class="notice empty" hidden>Ninguna.</p></details></section>
+
+<section class="card" aria-labelledby="t-rev" style="margin-top:22px"><div class="list-head"><div><h3 id="t-rev">✓ Revisados a mano</h3><span class="muted small">Alertas de cruce que el técnico revisó y sustentó en la columna SUSTENTO CRUCE (o SUSTENTO SICUN) del Excel. Ya no cuentan como pendientes.</span></div></div>
 <div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Predio</th><th>Contribuyente</th><th>Alerta revisada</th><th>Sustento del técnico</th></tr></thead><tbody id="rows-rev"></tbody></table></div><p id="empty-rev" class="notice empty" hidden>Ninguna por ahora.</p></section>
 
 <section class="card" aria-labelledby="t-mz" style="margin-top:22px"><div class="list-head"><div><h3 id="t-mz">Manzanas para cerrar</h3><span class="muted small">Donde eres responsable de cierre. Cuando cierres, marca ESTADO DE CIERRE en la pestaña del polígono de EQUIPO RENTAS.</span></div></div>
@@ -83,6 +88,22 @@ function sustentoLink(D,f){
  const a=node('a','✍ Escribir sustento');a.href=D.excel+'&range='+D.colSustento+f.fila;a.target='_blank';a.rel='noopener';
  a.title='Abre tu Excel en la celda SUSTENTO CRUCE de esta unidad';return a;
 }
+/* Pendientes en SICUN: los publica el Comparador (pestaña Rentas). Solo CRC, resultado, códigos y texto fijo. */
+const SICUN={falta:['Falta pasar','Pasa a SICUN el código que marcaste.'],distinto:['Quedó distinto','En SICUN quedó otro código: pon el que marcaste.'],otro:['Código de otro titular','El contribuyente de SICUN no es el titular que Rentas da a ese predio.'],sinmarca:['Cambió sin estar marcado','El código cambió en SICUN y tu Excel no lo dice: corrige tu marca o devuelve el código.'],codigo:['Falta el código en el Excel','Escribe el código en CÓDIGO CORRECTO de tu Excel.'],partida:['Partida incompleta','Completa los datos de la partida en SICUN.'],revisar:['Revisar','Comprueba este caso.'],noesta:['No está en SICUN','La unidad no salió en el último reporte: comprueba su CRC.']};
+const SUSTENTABLE=['otro','partida','revisar'];
+const diaCorto=d=>d?d.slice(4,6)+'/'+d.slice(2,4)+'/20'+d.slice(0,2):'';
+function antesDebeAhora(a){const v=x=>x||'(vacío)',l=['Antes: '+v(a[0])];if(a[1]!==null)l.push('Debe quedar: '+v(a[1]));l.push('Ahora: '+v(a[2]));const n=node('div',l.join('\n'),'mono');n.style.whiteSpace='pre-line';return n;}
+function sicunLink(D,f){
+ if(f.visto)return '✓ Sustentado: se confirma en el próximo cruce';
+ if(!SUSTENTABLE.includes(f.estado))return 'No aplica: se corrige';
+ if(!D.excel||!D.colSicun||!f.fila)return '—';
+ const a=node('a','✍ Escribir sustento');a.href=D.excel+'&range='+D.colSicun+f.fila;a.target='_blank';a.rel='noopener';a.title='Abre tu Excel en SUSTENTO SICUN de esta unidad. Marca también la casilla de al lado.';return a;
+}
+function filasSicun(d,D,dist){
+ const S=(d.sicun||{})[dist];if(!S)return null;
+ const m=new Map((D.revision||[]).map((a,i)=>[a[0],a]));
+ return S.filas.map(f=>{const a=m.get(f.crc);return Object.assign({},f,{tecnico:a?a[1]:f.tecnico,smz:f.crc.slice(6,8)+'-'+f.crc.slice(8,11)+'-'+f.crc.slice(11,14),fila:a&&a[9],visto:!!a&&Array.isArray(a[8])&&SUSTENTABLE.includes(f.estado)});});
+}
 function render(){
  const d=state.data, r=route(), dists=Object.keys(d.distritos||{});
  const dist=dists.includes(r.dist)?r.dist:dists[0];
@@ -91,9 +112,10 @@ function render(){
  const D=d.distritos[dist];$('published').textContent=D.publicado||'';
  const tecs=Object.keys(D.tecnicos||{}).sort();
  const tec=tecs.includes(r.tec)?r.tec:'';
+ const sic=filasSicun(d,D,dist),sicPend=(sic||[]).filter(f=>SICUN[f.estado]);
  const chips=$('chips');chips.replaceChildren();
  [['','Todos']].concat(tecs.map(t=>[t,t])).forEach(([v,l])=>{
-  const o=v?D.tecnicos[v]:null, nObs=D.filas.filter(f=>(!v||f.tecnico===v)&&f.observaciones.length).length;
+  const o=v?D.tecnicos[v]:null, nObs=D.filas.filter(f=>(!v||f.tecnico===v)&&f.observaciones.length).length+sicPend.filter(f=>!f.visto&&(!v||f.tecnico===v)).length;
   const b=node('button',l+(o?' · '+(o.pendientes+o.parciales)+(nObs?' · ⚠ '+nObs:''):''),'chip');b.type='button';
   b.setAttribute('aria-pressed',String(v===tec));b.onclick=()=>go(dist,v);chips.append(b);
  });
@@ -103,19 +125,25 @@ function render(){
  const t=tec?D.tecnicos[tec]:D.totales;
  const asign=tec?t.asignadas:t.unidades, pend=t.pendientes+t.parciales, obs=D.filas.filter(f=>mine(f)&&f.observaciones.length).length;
  const mz=D.manzanas.filter(m=>!tec||m.resp===tec), listas=mz.filter(m=>m.lista&&!m.cerrada).length;
- $('metrics').replaceChildren(...[['Asignadas',asign],['Te faltan',pend],['Pendientes de cruce',obs],['Manzanas listas para cerrar',listas]].map(([k,v])=>{const c=node('div',undefined,'card');c.append(node('div',k,'eyebrow'),node('div',v,'number'));c.lastChild.style.fontSize='28px';return c;}));
+ $('metrics').replaceChildren(...[['Asignadas',asign],['Te faltan',pend],['Pendientes de cruce',obs],...(sic?[['Pendientes en SICUN',sicPend.filter(f=>mine(f)&&!f.visto).length]]:[]),['Manzanas listas para cerrar',listas]].map(([k,v])=>{const c=node('div',undefined,'card');c.append(node('div',k,'eyebrow'),node('div',v,'number'));c.lastChild.style.fontSize='28px';return c;}));
  const obsRows=[];D.filas.filter(f=>mine(f)&&f.observaciones.length).forEach(f=>f.observaciones.forEach(o=>obsRows.push(Object.assign({o},f))));
  fill('obs',obsRows,[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Predio',f=>f.predio||'—'],['Contribuyente',f=>f.contribuyente||'—'],['Código SICUN',f=>f.codigo,'mono'],['Código correcto',f=>f.correcto,'mono'],['Qué revisar',f=>f.o,'wrap'],['Si tu marca es correcta',f=>sustentoLink(D,f)]]);
  $('falta-n').textContent='('+D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA').length+')';
  fill('pend',D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA'),[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Estado',f=>f.estado],['Predio',f=>f.predio||'—'],['Contribuyente',f=>f.contribuyente||'—'],['Código SICUN',f=>f.codigo,'mono']]);
+ $('sec-sicun').hidden=!sic;
+ const sicRows=sicPend.filter(mine).sort((a,b)=>a.visto-b.visto||Object.keys(SICUN).indexOf(a.estado)-Object.keys(SICUN).indexOf(b.estado)),marcaRows=(sic||[]).filter(f=>mine(f)&&f.estado==='marca');
+ if(sic){const S=d.sicun[dist],dias=Object.values(S.sectores).map(x=>x[1]).sort();$('sicun-info').textContent='Sectores comparados: '+Object.keys(S.sectores).sort().map(x=>x.slice(6)).join(', ')+' (reportes hasta el '+diaCorto(dias[dias.length-1])+'; cruce del '+S.publicado+').';}
+ fill('sicun',sicRows,[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Resultado',f=>SICUN[f.estado][0]],['Código de predio',f=>antesDebeAhora(f.predio)],['Código de contribuyente',f=>antesDebeAhora(f.contrib)],['Qué hacer',f=>SICUN[f.estado][1]+(f.detalle?' '+f.detalle.charAt(0).toUpperCase()+f.detalle.slice(1)+'.':''),'wrap'],['Si está bien',f=>sicunLink(D,f)]]);
+ $('marca-n').textContent='('+marcaRows.length+')';fill('marca',marcaRows,[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Qué precisar',f=>f.detalle,'wrap']]);
  const revRows=[];D.filas.filter(f=>mine(f)&&(f.revisado||[]).length).forEach(f=>f.revisado.forEach(o=>revRows.push(Object.assign({o},f))));
+ (sic||[]).filter(f=>mine(f)&&f.estado==='visto').forEach(f=>{const a=(D.revision||[]).find(x=>x[0]===f.crc)||[];revRows.push(Object.assign({},f,{o:'En SICUN: '+(f.detalle||'revisado'),predio:a[2],contribuyente:a[3],codigo:f.predio[0],correcto:'',sustento:'Escrito en SUSTENTO SICUN del Excel'}));});
  fill('rev',revRows,[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Predio',f=>f.predio||'—'],['Contribuyente',f=>f.contribuyente||'—'],['Alerta revisada',f=>f.o,'wrap'],['Sustento del técnico',f=>f.sustento||'—','wrap']]);
  const fm=$('mz-filter').value;
  fill('mz',mz.filter(m=>fm==='all'||(fm==='lista'&&m.lista&&!m.cerrada)||(fm==='revision'&&!m.lista&&!m.cerrada)||(fm==='cerrada'&&m.cerrada)),
   [['Polígono',m=>m.pol,'mono'],['Sec-Mz',m=>m.smz,'mono'],['Responsable',m=>m.resp||'—'],['Unidades',m=>m.unidades],['Revisadas',m=>m.revisadas],['Estado de cierre',m=>m.cierre||(m.lista?'LISTA PARA CERRAR':'EN REVISIÓN')]]);
  state.vista={dist,tec,tecs:tec?[tec]:tecs,obs:obsRows,rev:revRows,pend:D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA')};
  $('download-xlsx').disabled=false;$('download-xlsx').textContent='⬇ Descargar Excel ('+(tec||'todos')+')';$('download-status').textContent='';
- state.copy={obs:[...new Set(obsRows.map(f=>f.crc))],pend:D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA').map(f=>f.crc)};
+ state.copy={sicun:sicRows.filter(f=>!f.visto).map(f=>f.crc),obs:[...new Set(obsRows.map(f=>f.crc))],pend:D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA').map(f=>f.crc)};
 }
 /* Descargar Excel: lo que se ve en la página para el distrito, el técnico y el CRC buscado. XLSX mínimo sin librerías
    (mismo generador ZIP de index.html). Los textos van como inlineStr con formato @: el CRC conserva sus 24 dígitos. */
