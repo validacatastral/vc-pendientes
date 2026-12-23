@@ -141,7 +141,7 @@ function render(){
  const fm=$('mz-filter').value;
  fill('mz',mz.filter(m=>fm==='all'||(fm==='lista'&&m.lista&&!m.cerrada)||(fm==='revision'&&!m.lista&&!m.cerrada)||(fm==='cerrada'&&m.cerrada)),
   [['Polígono',m=>m.pol,'mono'],['Sec-Mz',m=>m.smz,'mono'],['Responsable',m=>m.resp||'—'],['Unidades',m=>m.unidades],['Revisadas',m=>m.revisadas],['Estado de cierre',m=>m.cierre||(m.lista?'LISTA PARA CERRAR':'EN REVISIÓN')]]);
- state.vista={dist,tec,tecs:tec?[tec]:tecs,obs:obsRows,rev:revRows,pend:D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA')};
+ state.vista={dist,tec,tecs:tec?[tec]:tecs,obs:obsRows,rev:revRows,sicun:sic?sicRows:null,marca:marcaRows,pend:D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA')};
  $('download-xlsx').disabled=false;$('download-xlsx').textContent='⬇ Descargar Excel ('+(tec||'todos')+')';$('download-status').textContent='';
  state.copy={sicun:sicRows.filter(f=>!f.visto).map(f=>f.crc),obs:[...new Set(obsRows.map(f=>f.crc))],pend:D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA').map(f=>f.crc)};
 }
@@ -169,11 +169,13 @@ const XLSX_COLS={
  rev:[['Técnico',12,f=>f.tecnico],['CRC',28,f=>f.crc],['Sec-Mz-Lt',12,f=>f.smz],['Predio',20,f=>f.predio],['Contribuyente',20,f=>f.contribuyente],['Alerta revisada',80,f=>f.o],['Sustento del técnico',60,f=>f.sustento]],
  res:[['Técnico',14,r=>r.tec],['Unidades que faltan',20,r=>r.pend],['Unidades con pendiente de cruce',30,r=>r.obs],['Unidades revisadas a mano',26,r=>r.rev]]
 };
+function xlsxColsSicun(){const t=x=>x===null?'—':x||'(vacío)';return [['Técnico',12,f=>f.tecnico],['CRC',27,f=>f.crc],['Sec-Mz-Lt',12,f=>f.smz],['Resultado',24,f=>SICUN[f.estado][0]],['Predio: SICUN antes',18,f=>t(f.predio[0])],['Predio: debe quedar',18,f=>t(f.predio[1])],['Predio: SICUN ahora',18,f=>t(f.predio[2])],['Contrib.: SICUN antes',22,f=>t(f.contrib[0])],['Contrib.: debe quedar',22,f=>t(f.contrib[1])],['Contrib.: SICUN ahora',22,f=>t(f.contrib[2])],['Qué hacer',70,f=>SICUN[f.estado][1]+(f.detalle?' '+f.detalle:'')],['Si está bien',36,f=>f.visto?'Sustentado: se confirma en el próximo cruce':SUSTENTABLE.includes(f.estado)?'REVISADO SICUN + SUSTENTO SICUN':'No aplica: se corrige']];}
 function xlsxHojas(v){
  const u=(l,t)=>new Set(l.filter(f=>f.tecnico===t).map(f=>f.crc)).size;
  const res=v.tecs.map(t=>({tec:t,pend:u(v.pend,t),obs:u(v.obs,t),rev:u(v.rev,t)}));
  if(res.length>1)res.push({tec:'TOTAL',pend:res.reduce((s,r)=>s+r.pend,0),obs:res.reduce((s,r)=>s+r.obs,0),rev:res.reduce((s,r)=>s+r.rev,0)});
- return [['RESUMEN',XLSX_COLS.res,res],['PENDIENTES DE CRUCE',XLSX_COLS.obs,v.obs],['LO QUE FALTA',XLSX_COLS.pend,v.pend],['REVISADOS A MANO',XLSX_COLS.rev,v.rev]];
+ const conSicun=Array.isArray(v.sicun);if(conSicun)res.forEach(r=>{r.sicun=r.tec==='TOTAL'?v.sicun.filter(f=>!f.visto).length:v.sicun.filter(f=>f.tecnico===r.tec&&!f.visto).length;});
+ return [['RESUMEN',conSicun?XLSX_COLS.res.concat([['Pendientes en SICUN',22,r=>r.sicun]]):XLSX_COLS.res,res],['PENDIENTES DE CRUCE',XLSX_COLS.obs,v.obs],['LO QUE FALTA',XLSX_COLS.pend,v.pend],['REVISADOS A MANO',XLSX_COLS.rev,v.rev],...(conSicun?[['PENDIENTES EN SICUN',xlsxColsSicun(),v.sicun],['MARCA POR PRECISAR',[['Técnico',12,f=>f.tecnico],['CRC',27,f=>f.crc],['Sec-Mz-Lt',12,f=>f.smz],['Qué precisar (en SICUN está bien)',70,f=>f.detalle]],v.marca||[]]]:[])];
 }
 function xlsxRentas(hojas){
  const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',M='http://schemas.openxmlformats.org/spreadsheetml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',P='http://schemas.openxmlformats.org/package/2006/relationships',T='application/vnd.openxmlformats-officedocument.spreadsheetml.';
