@@ -98,7 +98,7 @@ function sicunLink(D,f){
  if(f.visto)return '✓ Sustentado: se confirma en el próximo cruce';
  if(!SUSTENTABLE.includes(f.estado))return NO_SUSTENTO[f.estado]||'No: corrígelo en SICUN';
  if(!D.excel||!D.colSicun||!f.fila)return '—';
- const a=node('a','✍ Sí, si ya comprobaste que está bien');a.href=D.excel+'&range='+D.colSicun+f.fila;a.target='_blank';a.rel='noopener';a.title='Abre tu Excel en SUSTENTO SICUN de esta unidad. Marca también la casilla de al lado.';return a;
+ const a=node('a','✍ Sí, si está bien');a.href=D.excel+'&range='+D.colSicun+f.fila;a.target='_blank';a.rel='noopener';a.title='Abre tu Excel en SUSTENTO SICUN de esta unidad. Marca también la casilla de al lado.';return a;
 }
 function filasSicun(d,D,dist){
  const S=(d.sicun||{})[dist];if(!S)return null;
