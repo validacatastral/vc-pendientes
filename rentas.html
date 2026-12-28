@@ -42,6 +42,8 @@
 <div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Resultado</th><th>Qué hacer</th><th class="gp rng"><b>PREDIO</b>SICUN antes<small>reporte del 01/12/2026</small></th><th class="gp"><b>PREDIO</b>Debe quedar<small>según tu Excel</small></th><th class="gp"><b>PREDIO</b>SICUN ahora<small><span data-ahora></span></small></th><th class="gc rng"><b>CONTRIBUYENTE</b>SICUN antes<small>reporte del 01/12/2026</small></th><th class="gc"><b>CONTRIBUYENTE</b>Debe quedar<small>según tu Excel</small></th><th class="gc"><b>CONTRIBUYENTE</b>SICUN ahora<small><span data-ahora></span></small></th></tr></thead><tbody id="rows-sicun"></tbody></table></div><p id="empty-sicun" class="notice empty" hidden>Nada pendiente en SICUN. ✔</p>
 <details id="marca-box" style="margin-top:12px"><summary style="cursor:pointer">Solo ajustar la marca en tu Excel <span id="marca-n" class="muted small"></span></summary><p class="muted small">No cuenta como pendiente. No toques SICUN: ajusta el desplegable o completa CÓDIGO CORRECTO.</p>
 <div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Qué ajustar</th></tr></thead><tbody id="rows-marca"></tbody></table></div><p id="empty-marca" class="notice empty" hidden>Ninguna.</p></details></section>
+<section class="card" id="sec-cap" aria-labelledby="t-cap" style="margin-top:22px" hidden><div class="list-head"><div><h3 id="t-cap">Capturas que faltan en tu informe</h3><span class="muted small"><b>No es un error de código:</b> tu marca del Excel no cambia. Solo falta pegar en tu informe de evidencias la captura que sustenta lo que marcaste. Se revisa cada vez que se actualiza el informe, por eso puede aparecer recién hoy algo que ya faltaba antes. <br>Se quita cuando pegas la captura y se actualiza tu informe.</span></div><button type="button" data-copy="cap">Copiar CRC</button></div>
+<div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Predio</th><th>Contribuyente</th><th>Qué hacer</th><th>Tu informe</th><th>Si no corresponde captura</th></tr></thead><tbody id="rows-cap"></tbody></table></div><p id="empty-cap" class="notice empty" hidden>No falta ninguna. ✔</p></section>
 
 <section class="card" aria-labelledby="t-rev" style="margin-top:22px"><div class="list-head"><div><h3 id="t-rev">✓ Revisados a mano</h3><span class="muted small">Alertas de cruce que el técnico revisó y sustentó en la columna SUSTENTO CRUCE (o SUSTENTO SICUN) del Excel. Ya no cuentan como pendientes.</span></div></div>
 <div class="table-wrap"><table><thead><tr><th>Técnico</th><th>CRC</th><th>Sec-Mz-Lt</th><th>Predio</th><th>Contribuyente</th><th>Alerta revisada</th><th>Sustento del técnico</th></tr></thead><tbody id="rows-rev"></tbody></table></div><p id="empty-rev" class="notice empty" hidden>Ninguna por ahora.</p></section>
@@ -82,6 +84,10 @@ async function load(fresh){
  }catch(e){message('No se pudo cargar la publicación ('+e.message+'). Prueba con ↻ Actualizar.');$('refresh-status').textContent='';}
 }
 function cell(tr,label,text,cls){const isNode=text instanceof Node;const td=node('td',isNode?undefined:text,cls);if(isNode)td.append(text);td.dataset.label=label;tr.append(td);}
+/* Falta de captura en el informe: va en su propio apartado, no es un pendiente de códigos. La nota de la casilla sin sustento la acompaña si era lo único más. */
+const esCaptura=o=>/no hay captura \(evidencia\)/.test(o),esCasilla=o=>/^Marcó CRUCE REVISADO, pero la casilla sola/.test(o);
+const faltaCaptura=f=>(f.observaciones||[]).some(esCaptura);
+function obsCodigo(f){const l=(f.observaciones||[]).filter(o=>!esCaptura(o));return faltaCaptura(f)&&l.every(esCasilla)?[]:l;}
 function fill(id,rows,cols){const tb=$('rows-'+id);tb.replaceChildren();rows.forEach(r=>{const tr=document.createElement('tr');cols.forEach(([l,f,c])=>cell(tr,l,f(r),c));tb.append(tr);});$('empty-'+id).hidden=rows.length>0;}
 function sustentoLink(D,f){
  if(!D.excel||!D.colSustento||!f.fila)return '—';
@@ -153,18 +159,19 @@ function render(){
  const sic=filasSicun(d,D,dist),sicPend=(sic||[]).filter(f=>SICUN[f.estado]);
  const chips=$('chips');chips.replaceChildren();
  [['','Todos']].concat(tecs.map(t=>[t,t])).forEach(([v,l])=>{
-  const o=v?D.tecnicos[v]:null, nObs=D.filas.filter(f=>(!v||f.tecnico===v)&&f.observaciones.length).length+sicPend.filter(f=>!f.visto&&(!v||f.tecnico===v)).length;
-  const b=node('button',l+(o?' · '+(o.pendientes+o.parciales)+(nObs?' · ⚠ '+nObs:''):''),'chip');b.type='button';
+  const o=v?D.tecnicos[v]:null, nCap=D.filas.filter(f=>(!v||f.tecnico===v)&&faltaCaptura(f)).length,nObs=D.filas.filter(f=>(!v||f.tecnico===v)&&obsCodigo(f).length).length+sicPend.filter(f=>!f.visto&&(!v||f.tecnico===v)).length;
+  const b=node('button',l+(o?' · '+(o.pendientes+o.parciales)+(nObs?' · ⚠ '+nObs:'')+(nCap?' · '+nCap+(nCap===1?' captura':' capturas'):''):''),'chip');b.type='button';
   b.setAttribute('aria-pressed',String(v===tec));b.onclick=()=>go(dist,v);chips.append(b);
  });
  const mi=$('mi-informe'),url=tec&&D.informes&&D.informes[tec];mi.replaceChildren();mi.hidden=!url;if(url){const l=node('a','Abrir mi informe de evidencias ('+tec+') →');l.href=url;l.target='_blank';l.rel='noopener';mi.append(l);}
  const q=$('search').value.replace(/\D/g,'');
  const mine=f=>(!tec||f.tecnico===tec)&&(!q||String(f.crc).includes(q));
  const t=tec?D.tecnicos[tec]:D.totales;
- const asign=tec?t.asignadas:t.unidades, pend=t.pendientes+t.parciales, obs=D.filas.filter(f=>mine(f)&&f.observaciones.length).length;
+ const asign=tec?t.asignadas:t.unidades, pend=t.pendientes+t.parciales, obs=D.filas.filter(f=>mine(f)&&obsCodigo(f).length).length,capRows=D.filas.filter(f=>mine(f)&&faltaCaptura(f));
  const mz=D.manzanas.filter(m=>!tec||m.resp===tec), listas=mz.filter(m=>m.lista&&!m.cerrada).length;
- $('metrics').replaceChildren(...[['Asignadas',asign],['Te faltan',pend],['Pendientes de cruce',obs],...(sic?[['Pendientes en SICUN',sicPend.filter(f=>mine(f)&&!f.visto).length]]:[]),['Manzanas listas para cerrar',listas]].map(([k,v])=>{const c=node('div',undefined,'card');c.append(node('div',k,'eyebrow'),node('div',v,'number'));c.lastChild.style.fontSize='28px';return c;}));
- const enSic=new Set((sic||[]).filter(f=>!f.visto).map(f=>f.crc)),obsRows=[],xlSic=new Map((sic||[]).filter(f=>f.excel).map(f=>[f.crc,f.excel]));D.filas.filter(f=>mine(f)&&f.observaciones.length).forEach(f=>f.observaciones.forEach((o,k)=>obsRows.push(Object.assign({},f,{o,marcaP:f.predio,marcaC:f.contribuyente,primera:!k,excel:xlSic.get(f.crc)||f.excel}))));
+ $('metrics').replaceChildren(...[['Asignadas',asign],['Te faltan',pend],['Pendientes de cruce',obs],...(sic?[['Pendientes en SICUN',sicPend.filter(f=>mine(f)&&!f.visto).length]]:[]),...(capRows.length?[['Capturas que faltan',capRows.length]]:[]),['Manzanas listas para cerrar',listas]].map(([k,v])=>{const c=node('div',undefined,'card');c.append(node('div',k,'eyebrow'),node('div',v,'number'));c.lastChild.style.fontSize='28px';return c;}));
+ const enSic=new Set((sic||[]).filter(f=>!f.visto).map(f=>f.crc)),obsRows=[],xlSic=new Map((sic||[]).filter(f=>f.excel).map(f=>[f.crc,f.excel]));D.filas.filter(mine).forEach(f=>obsCodigo(f).forEach((o,k)=>obsRows.push(Object.assign({},f,{o,marcaP:f.predio,marcaC:f.contribuyente,primera:!k,excel:xlSic.get(f.crc)||f.excel}))));
+ $('sec-cap').hidden=!capRows.length;fill('cap',capRows,[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Predio',f=>f.predio||'—'],['Contribuyente',f=>f.contribuyente||'—'],['Qué hacer',()=>'Busca este CRC en tu informe (Ctrl + F) y pega la captura en la fila blanca de abajo. Luego pide actualización.','wrap'],['Tu informe',f=>{const u=D.informes&&D.informes[f.tecnico];if(!u)return '—';const l=node('a','Abrir informe');l.href=u;l.target='_blank';l.rel='noopener';return l;}],['Si no corresponde captura',f=>sustentoLink(D,f)]]);
  fill('obs',obsRows,[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Predio',f=>f.predio||'—'],['Contribuyente',f=>f.contribuyente||'—'],['Código SICUN',f=>f.codigo,'mono'],['Código correcto',f=>f.correcto,'mono'],['Qué revisar',f=>{const n=node('div',f.o);if(f.primera&&enSic.has(f.crc))n.append(node('div','↓ Es el mismo caso que sale abajo en «Pendientes en SICUN»: se corrige una sola vez.','muted small'));if(f.primera&&f.excel)n.append(cajaExcel(f));return n;},'wrap'],['Si tu marca es correcta',f=>sustentoLink(D,f)]]);
  $('falta-n').textContent='('+D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA').length+')';
  fill('pend',D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA'),[['Técnico',f=>f.tecnico],['CRC',f=>f.crc,'mono'],['Sec-Mz-Lt',f=>f.smz],['Estado',f=>f.estado],['Predio',f=>f.predio||'—'],['Contribuyente',f=>f.contribuyente||'—'],['Código SICUN',f=>f.codigo,'mono']]);
@@ -179,9 +186,9 @@ function render(){
  const fm=$('mz-filter').value;
  fill('mz',mz.filter(m=>fm==='all'||(fm==='lista'&&m.lista&&!m.cerrada)||(fm==='revision'&&!m.lista&&!m.cerrada)||(fm==='cerrada'&&m.cerrada)),
   [['Polígono',m=>m.pol,'mono'],['Sec-Mz',m=>m.smz,'mono'],['Responsable',m=>m.resp||'—'],['Unidades',m=>m.unidades],['Revisadas',m=>m.revisadas],['Estado de cierre',m=>m.cierre||(m.lista?'LISTA PARA CERRAR':'EN REVISIÓN')]]);
- state.vista={dist,tec,tecs:tec?[tec]:tecs,obs:obsRows,rev:revRows,sicun:sic?sicRows:null,marca:marcaRows,pend:D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA')};
+ state.vista={dist,tec,tecs:tec?[tec]:tecs,obs:obsRows,cap:capRows,rev:revRows,sicun:sic?sicRows:null,marca:marcaRows,pend:D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA')};
  $('download-xlsx').disabled=false;$('download-xlsx').textContent='⬇ Descargar Excel ('+(tec||'todos')+')';$('download-status').textContent='';
- state.copy={sicun:sicRows.filter(f=>!f.visto).map(f=>f.crc),obs:[...new Set(obsRows.map(f=>f.crc))],pend:D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA').map(f=>f.crc)};
+ state.copy={cap:capRows.map(f=>f.crc),sicun:sicRows.filter(f=>!f.visto).map(f=>f.crc),obs:[...new Set(obsRows.map(f=>f.crc))],pend:D.filas.filter(f=>mine(f)&&f.estado!=='REVISADA').map(f=>f.crc)};
 }
 /* Descargar Excel: lo que se ve en la página para el distrito, el técnico y el CRC buscado. XLSX mínimo sin librerías
    (mismo generador ZIP de index.html). Los textos van como inlineStr con formato @: el CRC conserva sus 24 dígitos. */
@@ -213,7 +220,7 @@ function xlsxHojas(v){
  const res=v.tecs.map(t=>({tec:t,pend:u(v.pend,t),obs:u(v.obs,t),rev:u(v.rev,t)}));
  if(res.length>1)res.push({tec:'TOTAL',pend:res.reduce((s,r)=>s+r.pend,0),obs:res.reduce((s,r)=>s+r.obs,0),rev:res.reduce((s,r)=>s+r.rev,0)});
  const conSicun=Array.isArray(v.sicun);if(conSicun)res.forEach(r=>{r.sicun=r.tec==='TOTAL'?v.sicun.filter(f=>!f.visto).length:v.sicun.filter(f=>f.tecnico===r.tec&&!f.visto).length;});
- return [['RESUMEN',conSicun?XLSX_COLS.res.concat([['Pendientes en SICUN',22,r=>r.sicun]]):XLSX_COLS.res,res],['PENDIENTES DE CRUCE',XLSX_COLS.obs,v.obs],['LO QUE FALTA',XLSX_COLS.pend,v.pend],['REVISADOS A MANO',XLSX_COLS.rev,v.rev],...(conSicun?[['PENDIENTES EN SICUN',xlsxColsSicun(),v.sicun],['MARCA POR PRECISAR',[['Técnico',12,f=>f.tecnico],['CRC',27,f=>f.crc],['Sec-Mz-Lt',12,f=>f.smz],['Qué ajustar en el Excel',70,f=>f.detalle],['Qué va en el Excel',70,excelTexto]],v.marca||[]]]:[])];
+ return [['RESUMEN',conSicun?XLSX_COLS.res.concat([['Pendientes en SICUN',22,r=>r.sicun]]):XLSX_COLS.res,res],['PENDIENTES DE CRUCE',XLSX_COLS.obs,v.obs],['LO QUE FALTA',XLSX_COLS.pend,v.pend],['REVISADOS A MANO',XLSX_COLS.rev,v.rev],...((v.cap||[]).length?[['CAPTURAS QUE FALTAN',[['Técnico',12,f=>f.tecnico],['CRC',27,f=>f.crc],['Sec-Mz-Lt',12,f=>f.smz],['Predio',20,f=>f.predio],['Contribuyente',20,f=>f.contribuyente],['Qué hacer',70,()=>'Pegar la captura en el informe, debajo de este CRC']],v.cap]]:[]),...(conSicun?[['PENDIENTES EN SICUN',xlsxColsSicun(),v.sicun],['MARCA POR PRECISAR',[['Técnico',12,f=>f.tecnico],['CRC',27,f=>f.crc],['Sec-Mz-Lt',12,f=>f.smz],['Qué ajustar en el Excel',70,f=>f.detalle],['Qué va en el Excel',70,excelTexto]],v.marca||[]]]:[])];
 }
 function xlsxRentas(hojas){
  const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',M='http://schemas.openxmlformats.org/spreadsheetml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',P='http://schemas.openxmlformats.org/package/2006/relationships',T='application/vnd.openxmlformats-officedocument.spreadsheetml.';
