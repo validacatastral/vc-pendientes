@@ -30,6 +30,7 @@
 <section id="app" hidden>
 <div class="filters"><label>Distrito<select id="district"></select></label><label>Buscar por CRC<input id="search" type="search" placeholder="Escribe un CRC" autocomplete="off"></label></div>
 <p class="muted small">Publicado: <span id="published" class="mono"></span></p>
+<p id="fuera" class="notice" hidden></p>
 <div id="chips" class="chips" role="group" aria-label="Elegir técnico"></div>
 <p style="margin:14px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button id="download-xlsx" type="button" disabled>⬇ Descargar Excel</button><span id="download-status" class="small muted" role="status" aria-live="polite"></span></p>
 <p id="mi-informe" class="small" hidden></p>
@@ -146,6 +147,7 @@ function render(){
  const mi=$('mi-informe'),url=tec&&D.informes&&D.informes[tec];mi.replaceChildren();mi.hidden=!url;if(url){const l=node('a','Abrir mi informe de evidencias ('+tec+') →');l.href=url;l.target='_blank';l.rel='noopener';mi.append(l);}
  const q=$('search').value.replace(/\D/g,'');
  const mine=f=>(!tec||f.tecnico===tec)&&(!q||String(f.crc).includes(q));
+ const F=D.fuera||{total:0,tecnicos:{}},nF=tec?(F.tecnicos||{})[tec]||0:F.total;$('fuera').hidden=!nF;$('fuera').textContent=nF?nF+' unidades en NO REVISIÓN (polígono no comprendido en los aprobados): siguen en el Excel como anexo, pero no se revisan ni se tocan en SICUN. No cuentan aquí.':'';
  const t=tec?D.tecnicos[tec]:D.totales;
  const asign=tec?t.asignadas:t.unidades, pend=t.pendientes+t.parciales, obs=D.filas.filter(f=>mine(f)&&f.observaciones.length).length;
  const mz=D.manzanas.filter(m=>!tec||m.resp===tec), listas=mz.filter(m=>m.lista&&!m.cerrada).length;
