@@ -2,8 +2,9 @@
 'use strict';
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert');
 const h=fs.readFileSync(path.join(__dirname,'..','rentas.html'),'utf8'),i=h.indexOf('const FILTRO='),j=h.indexOf('function celFiltro',i);assert(i>0&&j>i);
-const T=vm.runInNewContext(h.slice(i,j)+'\n({FILTRO,abierto})');
-['excel','sicun','cruce','confirmar','manual','listo'].forEach(e=>assert(T.FILTRO[e],e));
+const T=vm.runInNewContext(h.slice(i,j)+'\n({FILTRO,abierto,leToca})');
+['excel','sicun','cruce','confirmar','marcar','respondio','manual','listo'].forEach(e=>assert(T.FILTRO[e],e));
 assert.strictEqual(T.abierto({estado:'listo'}),false);assert.strictEqual(T.abierto({estado:'excel'}),true);
 assert(/id="sec-filtro"[^>]*hidden/.test(h));assert(h.includes("$('sec-filtro').hidden=!fil"));
+assert.strictEqual(T.leToca({estado:'respondio'}),false);assert.strictEqual(T.abierto({estado:'respondio'}),true);assert.strictEqual(T.leToca({estado:'confirmar'}),true);
 console.log('Todo OK');
